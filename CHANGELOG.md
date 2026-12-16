@@ -12,6 +12,8 @@ section that matches the `composer.json` bump and the `Marketplace::VERSION` con
 
 ## [Unreleased]
 
+## [2.0.9] - 2026-12-16
+
 ### Added
 - Post-install / post-activation trackers: a plugin can opt in to being notified
   after a Marketplace install or activation by adding
@@ -22,6 +24,14 @@ section that matches the `composer.json` bump and the `Marketplace::VERSION` con
   Imagify records the brand's Imagify partner ID (`onecom` is recorded as `one`)
   so Imagify can attribute the install. This replaces the one.com plugin's own
   bundled `Imagify_Partner` registration.
+
+### Fixed
+- Activating Imagify from its product page left the button on "Activate" until
+  the page was reloaded, with an error in the console (WPIN-9016). Imagify
+  redirects during activation, so the response is HTML rather than JSON. Imagify
+  is now always confirmed by polling `active/{slug}`, and any other plugin whose
+  activation response is not JSON falls back to the same polling instead of
+  showing an error.
 
 ## [2.0.8] - 2026-08-25
 
