@@ -6,6 +6,7 @@ use Groupone\Marketplace\Models\MarketplaceModel;
 use Groupone\Marketplace\Services\PluginService;
 use Groupone\Marketplace\Abilities\MarketplaceAbilities;
 use Groupone\Marketplace\Abilities\MarketplaceAbilitiesTracking;
+use Groupone\Marketplace\Trackers\AbstractPluginTracker;
 
 use WP_REST_Response;
 class MarketplaceController {
@@ -729,6 +730,13 @@ class MarketplaceController {
 		$download_url = esc_url_raw( $_REQUEST['download_url'] ?? '' );
 
 		$result = PluginService::install( $slug, $download_url );
+
+		// Track only an install this request performed: a repeat install of an existing
+		// plugin comes back as a failure ('plugin_already_installed'), so it is not counted.
+		if ( ! empty( $result['success'] ) ) {
+			$this->fire_post_install_tracking( $slug );
+		}
+
 		$this->send_service_result( $result );
 	}
 
@@ -828,6 +836,7 @@ class MarketplaceController {
 		// details we staged for this slug so they merge into the plugin's own option.
 		if ( ! empty( $result['success'] ) ) {
 			$this->apply_pending_license( $slug );
+			$this->fire_post_activation_tracking( $slug );
 		}
 
 		$this->send_service_result( $result );
@@ -857,6 +866,91 @@ class MarketplaceController {
 
 		$result = PluginService::delete( $slug );
 		$this->send_service_result( $result );
+	}
+
+	/**
+	 * Resolve and return a tracker instance for the given slug, or null if none exists.
+	 *
+	 * Convention: Trackers/{slug}/Tracker.php, a class extending AbstractPluginTracker.
+	 * To add tracking for a new plugin, add that one file; no registration needed.
+	 *
+	 * @param string $slug Plugin slug.
+	 * @return AbstractPluginTracker|null
+	 */
+	private function resolve_tracker( string $slug ): ?AbstractPluginTracker {
+		// The slug is request input and ends up in a file path: allow slug characters only.
+		if ( ! preg_match( '/^[a-z0-9_-]+$/i', $slug ) ) {
+			return null;
+		}
+
+		static $resolved = [];
+		if ( array_key_exists( $slug, $resolved ) ) {
+			return $resolved[ $slug ];
+		}
+
+		$tracker_file = __DIR__ . '/../Trackers/' . $slug . '/Tracker.php';
+
+		if ( ! file_exists( $tracker_file ) ) {
+			return $resolved[ $slug ] = null;
+		}
+
+		if ( ! class_exists( AbstractPluginTracker::class ) ) {
+			require_once __DIR__ . '/../Trackers/AbstractPluginTracker.php';
+		}
+
+		// Capture declared classes before and after requiring the tracker file.
+		// This avoids constructing the class name from the namespace, which breaks
+		// when Mozart/Strauss prefixes namespaces differently per consumer plugin.
+		$before = get_declared_classes();
+		require_once $tracker_file;
+		$new_classes = array_diff( get_declared_classes(), $before );
+
+		foreach ( $new_classes as $class ) {
+			if ( is_subclass_of( $class, AbstractPluginTracker::class ) ) {
+				return $resolved[ $slug ] = new $class();
+			}
+		}
+
+		error_log( '[Marketplace] Tracker file found for "' . $slug . '" but no AbstractPluginTracker subclass was found inside it.' );
+		return $resolved[ $slug ] = null;
+	}
+
+	/**
+	 * Fire onInstall() on the tracker for the given slug, if one exists.
+	 * Failures are logged and swallowed: tracking never affects the install response.
+	 *
+	 * @param string $slug Plugin slug.
+	 * @return void
+	 */
+	private function fire_post_install_tracking( string $slug ): void {
+		try {
+			$tracker = $this->resolve_tracker( $slug );
+
+			if ( null !== $tracker ) {
+				$tracker->onInstall( $slug, (string) ( $this->config['brand'] ?? '' ) );
+			}
+		} catch ( \Throwable $e ) {
+			error_log( '[Marketplace] Install tracking failed for "' . $slug . '": ' . $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Fire onActivate() on the tracker for the given slug, if one exists.
+	 * Failures are logged and swallowed: tracking never affects the activation response.
+	 *
+	 * @param string $slug Plugin slug.
+	 * @return void
+	 */
+	private function fire_post_activation_tracking( string $slug ): void {
+		try {
+			$tracker = $this->resolve_tracker( $slug );
+
+			if ( null !== $tracker ) {
+				$tracker->onActivate( $slug, (string) ( $this->config['brand'] ?? '' ) );
+			}
+		} catch ( \Throwable $e ) {
+			error_log( '[Marketplace] Activation tracking failed for "' . $slug . '": ' . $e->getMessage() );
+		}
 	}
 
 	/**

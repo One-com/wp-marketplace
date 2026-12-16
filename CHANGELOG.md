@@ -12,6 +12,17 @@ section that matches the `composer.json` bump and the `Marketplace::VERSION` con
 
 ## [Unreleased]
 
+### Added
+- Post-install / post-activation trackers: a plugin can opt in to being notified
+  after a Marketplace install or activation by adding
+  `backend/src/Trackers/<slug>/Tracker.php` (a class extending
+  `AbstractPluginTracker`). Nothing else to register, and a tracker failure is
+  logged and never affects the install or activation response.
+- Imagify install tracking (WPIN-8433): a successful Marketplace install of
+  Imagify records the brand's Imagify partner ID (`onecom` is recorded as `one`)
+  so Imagify can attribute the install. This replaces the one.com plugin's own
+  bundled `Imagify_Partner` registration.
+
 ## [2.0.8] - 2026-08-25
 
 First stable release of the 2.0.8 line, superseding `2.0.8-beta.1` and
