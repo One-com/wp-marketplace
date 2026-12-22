@@ -7,10 +7,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Brand-agnostic plugin operations shared by the AJAX handlers (web UI) and the
- * MCP abilities. Pure operations: no nonce, no capability checks, no JSON output.
- * Callers own auth (nonce for AJAX, permission_callback for abilities) and own
- * response formatting; this class only performs the action and returns a
- * normalized result array.
+ * MCP abilities. No nonce checks, no JSON output. Callers own auth (nonce for
+ * AJAX, permission_callback for abilities) and own response formatting; this class
+ * performs the action and returns a normalized result array. The one permission
+ * checked here is for network-wide changes on multisite, because only this class
+ * knows which plugin files a request changes.
  *
  * Result shape:
  *   [
@@ -112,6 +113,11 @@ class PluginService {
 			return self::result( false, 'file_not_found', __( 'Plugin file not found.', 'onecom-wp' ), true, false );
 		}
 
+		if ( ! self::can_change_network_plugins()
+			&& ( is_plugin_active_for_network( $plugin_file ) || is_network_only_plugin( $plugin_file ) ) ) {
+			return self::network_admin_required( $plugin_file );
+		}
+
 		// Rank Math Pro depends on Rank Math Free — activating Pro auto-activates Free.
 		if ( $plugin_file === 'seo-by-rank-math-pro/rank-math-pro.php' ) {
 			$free_plugin_file = 'seo-by-rank-math/rank-math.php';
@@ -146,6 +152,14 @@ class PluginService {
 
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$plugin_file = self::resolve_plugin_file_by_slug( $slug );
+
+		// Pro is deactivated along with Free below.
+		$changed_files = 'seo-by-rank-math/rank-math.php' === $plugin_file
+			? [ $plugin_file, 'seo-by-rank-math-pro/rank-math-pro.php' ]
+			: [ $plugin_file ];
+		if ( ! self::can_change_network_plugins() && array_filter( $changed_files, 'is_plugin_active_for_network' ) ) {
+			return self::network_admin_required( $plugin_file );
+		}
 
 		// Rank Math Free is a dependency of Pro — deactivating Free auto-deactivates Pro.
 		if ( $plugin_file === 'seo-by-rank-math/rank-math.php' ) {
@@ -351,6 +365,31 @@ class PluginService {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$plugin_file = self::resolve_plugin_file_by_slug( $slug );
 		return ( ! empty( $plugin_file ) && function_exists( 'is_plugin_active' ) ) ? is_plugin_active( $plugin_file ) : false;
+	}
+
+	/**
+	 * Whether the current user may change plugins for the whole network. Always true on a single site.
+	 *
+	 * @return bool
+	 */
+	private static function can_change_network_plugins(): bool {
+		return ! is_multisite() || current_user_can( 'manage_network_plugins' );
+	}
+
+	/**
+	 * Result for a change that only a network administrator may make.
+	 *
+	 * @param string $plugin_file Plugin file the request was for.
+	 * @return array Normalized result.
+	 */
+	private static function network_admin_required( string $plugin_file ): array {
+		return self::result(
+			false,
+			'network_admin_required',
+			__( 'Only a network administrator can make this change.', 'onecom-wp' ),
+			true,
+			is_plugin_active( $plugin_file )
+		);
 	}
 
 	/**

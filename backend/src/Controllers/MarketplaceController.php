@@ -1020,6 +1020,10 @@ class MarketplaceController {
 	public function ajax_save_pending_procurement() {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
+
 		$slug            = sanitize_text_field( $_POST['slug'] ?? '' );
 		$subscription_id = sanitize_text_field( $_POST['subscriptionId'] ?? '' );
 		$product_id      = sanitize_text_field( $_POST['product_id'] ?? '' );
@@ -1049,6 +1053,10 @@ class MarketplaceController {
 	 */
 	public function ajax_get_pending_procurements(): void {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
 
 		$brand_name = $this->config['brand'];
 		$pending    = get_option( "{$brand_name}_marketplace_pending_procurements", [] );
@@ -1678,6 +1686,10 @@ class MarketplaceController {
 	public function cancel_subscriptions() {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
+
 		wp_send_json_success( [ 'message' => 'Subscriptions cancelled successfully.' ] );
 	}
 
@@ -1688,6 +1700,10 @@ class MarketplaceController {
 	 */
 	public function ajax_unsubscribe(): void {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
 
 		$subscription_id = sanitize_text_field( $_POST['subscriptionId'] ?? '' );
 
@@ -1732,6 +1748,10 @@ class MarketplaceController {
 	public function ajax_clear_subscription_list(): void {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
+
 		$brand_name = $this->config['brand'];
 		delete_site_transient( "{$brand_name}_subscription_list" );
 
@@ -1743,6 +1763,10 @@ class MarketplaceController {
 	 */
 	public function ajax_save_pending_cancellation(): void {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
 
 		$slug            = sanitize_text_field( $_POST['slug'] ?? '' );
 		$subscription_id = sanitize_text_field( $_POST['subscriptionId'] ?? '' );
@@ -1768,6 +1792,10 @@ class MarketplaceController {
 	 */
 	public function ajax_clear_pending_cancellation(): void {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
 
 		$slug = sanitize_text_field( $_POST['slug'] ?? '' );
 
@@ -1846,6 +1874,10 @@ class MarketplaceController {
 	 */
 	public function ajax_clear_pending_procurement() {
 		check_ajax_referer( 'marketplace_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => 'Permission denied' ] );
+		}
 
 		$slug = sanitize_text_field( $_POST['slug'] ?? '' );
 
