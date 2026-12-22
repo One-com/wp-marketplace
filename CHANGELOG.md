@@ -12,6 +12,13 @@ section that matches the `composer.json` bump and the `Marketplace::VERSION` con
 
 ## [Unreleased]
 
+### Fixed
+- Multisite: changing a network-active plugin or activating a network-only one, in
+  the Marketplace or through the abilities, needs a network administrator. Site
+  administrators can still change plugins for their own site.
+- The subscription, pending purchase and pending cancellation actions check
+  `manage_options`, like subscribing does.
+
 ## [2.0.9] - 2026-12-16
 
 ### Added
